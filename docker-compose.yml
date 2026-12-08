@@ -2,7 +2,7 @@ name: warhammer-painting-hub
 
 x-api-env: &api-env
   DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
-  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-change-me}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-change-me-0123456789abcdefghijklmnop}
   DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-*}
   POSTGRES_HOST: db
   POSTGRES_PORT: "5432"
@@ -23,6 +23,12 @@ x-api-env: &api-env
   DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-admin@example.com}
   DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-admin}
   DEBUGPY: ${DEBUGPY:-0}
+  # konta / JWT
+  JWT_ACCESS_MINUTES: ${JWT_ACCESS_MINUTES:-15}
+  JWT_REFRESH_DAYS: ${JWT_REFRESH_DAYS:-30}
+  AUTH_THROTTLE_RATE: ${AUTH_THROTTLE_RATE:-20/min}
+  PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:-warhammerhub://reset-password?uid={uid}&token={token}}
+  EMAIL_VERIFY_URL: ${EMAIL_VERIFY_URL:-warhammerhub://verify-email?uid={uid}&token={token}}
 
 services:
   db:

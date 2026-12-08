@@ -28,14 +28,15 @@ docker compose up -d --build
 docker compose logs -f api  # podgląd logów API
 ```
 
-Przy starcie API samo wykonuje migracje i tworzy konto admina (`admin` / `admin`).
+Przy starcie API samo wykonuje migracje i tworzy konto admina (`admin@example.com` / `admin`).
+Logowanie i konta (JWT) opisuje [docs/auth.md](docs/auth.md).
 Kod w `api/` jest podmontowany do kontenera, więc zmiany przeładowują się od razu.
 
 | Usługa              | Adres                               | Dane logowania          |
 |---------------------|-------------------------------------|-------------------------|
 | API                 | http://localhost:8001/api/          |                         |
 | Swagger (docs)      | http://localhost:8001/api/docs/     |                         |
-| Panel admina Django | http://localhost:8001/admin/        | admin / admin           |
+| Panel admina Django | http://localhost:8001/admin/        | admin@example.com / admin |
 | Adminer (baza)      | http://localhost:8081               | warhammer / warhammer, baza `warhammer` |
 | MinIO (zdjęcia)     | http://localhost:9001               | minio / minio12345      |
 | Mailpit (maile)     | http://localhost:8025               |                         |
