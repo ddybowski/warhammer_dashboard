@@ -1,0 +1,62 @@
+name: Migracje bazy danych
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+concurrency:
+  group: migracje-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    name: Sprawdzenie migracji
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: warhammer_ci
+          POSTGRES_USER: warhammer_ci
+          POSTGRES_PASSWORD: warhammer_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U warhammer_ci -d warhammer_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Pobranie kodu (pełna historia)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Konfiguracja Pythona 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: api/requirements/*.txt
+
+      - name: Instalacja zależności
+        run: pip install -r api/requirements/dev.txt
+
+      - name: Sprawdzenie migracji
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: "5432"
+          POSTGRES_DB: warhammer_ci
+          POSTGRES_USER: warhammer_ci
+          POSTGRES_PASSWORD: warhammer_ci
+          DJANGO_SECRET_KEY: ci-only-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz
+          DJANGO_DEBUG: "false"
+          BASE_REF: ${{ github.base_ref || 'main' }}
+        run: bash scripts/check_migrations.sh "origin/${BASE_REF}"
