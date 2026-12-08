@@ -10,9 +10,13 @@ where node >nul 2>&1
 if errorlevel 1 goto nonode
 
 rem --- 1. Adres IP komputera w sieci lokalnej ---
-set "LAN_IP="
-for /f "usebackq delims=" %%I in (`powershell -NoProfile -Command "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -notmatch 'Loopback|vEthernet|WSL|VirtualBox|Docker' -and $_.IPAddress -notmatch '^169\.' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1).IPAddress"`) do set "LAN_IP=%%I"
+rem Mozna podac recznie: start-mobile.cmd 192.168.1.20
+set "LAN_IP=%~1"
+if not "%LAN_IP%"=="" goto haveip
+rem Fizyczna karta (Ethernet / Wi-Fi), z pominieciem VPN i kart wirtualnych; najpierw kabel.
+for /f "usebackq delims=" %%I in (`powershell -NoProfile -Command "$ads = Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and ($_.Name + ' ' + $_.InterfaceDescription) -notmatch 'VPN|TAP|TUN|WireGuard|Pritunl|OpenVPN|Tailscale|ZeroTier|Virtual|Hyper-V|VirtualBox|VMware' } | Sort-Object { if ($_.MediaType -eq '802.3') { 0 } else { 1 } }; foreach ($a in $ads) { $ip = Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $a.ifIndex -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notmatch '^169\.' } | Select-Object -First 1 -ExpandProperty IPAddress; if ($ip) { $ip; break } }"`) do set "LAN_IP=%%I"
 if "%LAN_IP%"=="" goto noip
+:haveip
 echo Adres IP komputera w sieci lokalnej: %LAN_IP%
 
 rem --- 2. Adres API dla aplikacji ---
@@ -49,6 +53,8 @@ echo Telefon i komputer musza byc w tej samej sieci Wi-Fi.
 echo Jesli Windows zapyta o zapore, zezwol Node.js na sieciach prywatnych.
 echo Backend musi dzialac: uruchom ..\start.cmd w osobnym oknie.
 echo.
+rem Expo ma pokazac w kodzie QR ten sam adres (inaczej moze wybrac VPN)
+set "REACT_NATIVE_PACKAGER_HOSTNAME=%LAN_IP%"
 call npx expo start
 goto end
 
@@ -59,8 +65,8 @@ exit /b 1
 
 :noip
 echo [BLAD] Nie udalo sie ustalic adresu IP komputera w sieci lokalnej.
-echo Polacz sie z Wi-Fi albo wpisz adres recznie w pliku mobile\.env.local, np.:
-echo EXPO_PUBLIC_API_URL=http://192.168.1.20:8001
+echo Podaj adres recznie, np.: start-mobile.cmd 192.168.1.20
+echo (adres sprawdzisz poleceniem: ipconfig, karta Ethernet lub Wi-Fi)
 pause
 exit /b 1
 
