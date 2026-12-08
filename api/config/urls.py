@@ -9,6 +9,8 @@ urlpatterns = [
     path("api/", include("apps.core.urls")),
     path("api/auth/", include(auth_urlpatterns)),
     path("api/users/", include(users_urlpatterns)),
+    path("api/catalog/", include("apps.catalog.urls")),
+    path("api/", include("apps.projects.urls")),
     # dokumentacja
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),

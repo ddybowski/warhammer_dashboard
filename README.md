@@ -32,7 +32,7 @@ Na Windows wystarczy dwuklik na **`start.cmd`**: uruchomi Docker Desktop (jeśli
 poczeka na API i otworzy Swaggera. **`stop.cmd`** zatrzymuje środowisko.
 
 Przy starcie API samo wykonuje migracje i tworzy konto admina (`admin@example.com` / `admin`).
-Logowanie i konta (JWT) opisuje [docs/auth.md](docs/auth.md).
+Logowanie i konta (JWT) opisuje [docs/auth.md](docs/auth.md). Cała dokumentacja: [docs/README.md](docs/README.md).
 Kod w `api/` jest podmontowany do kontenera, więc zmiany przeładowują się od razu.
 
 | Usługa              | Adres                               | Dane logowania          |
@@ -52,6 +52,7 @@ docker compose exec api python manage.py startapp nazwa apps/nazwa   # nowa apli
 docker compose exec api python manage.py makemigrations
 docker compose exec api python manage.py shell_plus                  # shell z auto-importem modeli
 docker compose exec api pytest
+docker compose exec api python manage.py import_paints /docs/samples/paints_sample.csv   # przykładowe farby
 docker compose exec api ruff check . --fix
 docker compose down -v                                               # reset bazy i plików
 ```

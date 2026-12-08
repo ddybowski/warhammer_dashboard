@@ -58,6 +58,7 @@ services:
     command: ["sh", "/app/docker/entrypoint.sh"]
     volumes:
       - ./api:/app              # hot reload – zmiany w kodzie od razu działają
+      - ./docs:/docs:ro         # np. import farb: python manage.py import_paints /docs/samples/paints_sample.csv
     ports:
       - "${API_PORT:-8001}:8000"
       - "${DEBUGPY_PORT:-5678}:5678"

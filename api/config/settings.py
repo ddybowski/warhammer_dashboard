@@ -30,6 +30,8 @@ INSTALLED_APPS = [
     # local
     "apps.core",
     "apps.accounts",
+    "apps.catalog",
+    "apps.projects",
 ]
 
 if DEBUG:
@@ -39,6 +41,13 @@ if DEBUG:
         INSTALLED_APPS.append("django_extensions")
     except ImportError:
         pass
+
+try:
+    import django_migration_linter  # noqa: F401
+
+    INSTALLED_APPS.append("django_migration_linter")
+except ImportError:
+    pass
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -175,6 +184,10 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SWAGGER_UI_SETTINGS": {"persistAuthorization": True},
     "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {
+        "ProjectStatusEnum": "apps.projects.models.Project.Status",
+        "MiniatureRequestStatusEnum": "apps.catalog.models.MiniatureRequest.Status",
+    },
 }
 
 # --- CORS (aplikacja mobilna / web w dev) ---
