@@ -1,0 +1,39 @@
+# OS / IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Node / JS
+node_modules/
+dist/
+build/
+coverage/
+*.log
+
+# Mobile (Flutter / React Native / Android / iOS)
+.dart_tool/
+.flutter-plugins*
+.expo/
+android/.gradle/
+android/app/build/
+ios/Pods/
+*.keystore
+*.jks
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# .NET
+bin/
+obj/
