@@ -28,6 +28,9 @@ docker compose up -d --build
 docker compose logs -f api  # podgląd logów API
 ```
 
+Na Windows wystarczy dwuklik na **`start.cmd`**: uruchomi Docker Desktop (jeśli trzeba), zbuduje kontenery,
+poczeka na API i otworzy Swaggera. **`stop.cmd`** zatrzymuje środowisko.
+
 Przy starcie API samo wykonuje migracje i tworzy konto admina (`admin@example.com` / `admin`).
 Logowanie i konta (JWT) opisuje [docs/auth.md](docs/auth.md).
 Kod w `api/` jest podmontowany do kontenera, więc zmiany przeładowują się od razu.

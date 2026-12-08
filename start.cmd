@@ -13,21 +13,21 @@ if errorlevel 1 (
 )
 
 docker info >nul 2>&1
-if errorlevel 1 (
-  echo Docker nie dziala - uruchamiam Docker Desktop...
-  if exist "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" start "" "%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
-  set /a tries=0
-  :waitdocker
-  timeout /t 3 /nobreak >nul
-  docker info >nul 2>&1
-  if not errorlevel 1 goto dockerok
-  set /a tries+=1
-  if %tries% geq 60 (
-    echo [BLAD] Docker nie wystartowal w ciagu 3 minut.
-    pause & exit /b 1
-  )
-  goto waitdocker
-)
+if not errorlevel 1 goto dockerok
+echo Docker nie dziala - uruchamiam Docker Desktop...
+if exist "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" start "" "%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
+set /a tries=0
+:waitdocker
+timeout /t 3 /nobreak >nul
+docker info >nul 2>&1
+if not errorlevel 1 goto dockerok
+set /a tries+=1
+if %tries% geq 60 goto dockerfail
+goto waitdocker
+:dockerfail
+echo [BLAD] Docker nie wystartowal w ciagu 3 minut.
+pause
+exit /b 1
 :dockerok
 echo Docker dziala.
 
@@ -50,12 +50,13 @@ timeout /t 3 /nobreak >nul
 curl -fs http://localhost:8001/api/health/ >nul 2>&1
 if not errorlevel 1 goto apiok
 set /a tries+=1
-if %tries% geq 60 (
-  echo [BLAD] API nie odpowiada. Logi:
-  docker compose logs --tail 50 api
-  pause & exit /b 1
-)
+if %tries% geq 60 goto apifail
 goto waitapi
+:apifail
+echo [BLAD] API nie odpowiada. Logi:
+docker compose logs --tail 50 api
+pause
+exit /b 1
 :apiok
 
 echo.
