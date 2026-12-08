@@ -17,3 +17,42 @@ Aplikacja mobilna + API dla hobbystów malujących figurki.
 | `shared/` | Wspólne modele danych, kontrakty API        |
 | `docs/`   | Dokumentacja, decyzje architektoniczne      |
 | `design/` | Makiety, assety graficzne                   |
+
+## Uruchomienie środowiska deweloperskiego
+
+Wymagany jest tylko Docker Desktop.
+
+```bash
+cp .env.example .env        # opcjonalnie – wszystko ma wartości domyślne
+docker compose up -d --build
+docker compose logs -f api  # podgląd logów API
+```
+
+Przy starcie API samo wykonuje migracje i tworzy konto admina (`admin` / `admin`).
+Kod w `api/` jest podmontowany do kontenera, więc zmiany przeładowują się od razu.
+
+| Usługa              | Adres                               | Dane logowania          |
+|---------------------|-------------------------------------|-------------------------|
+| API                 | http://localhost:8001/api/          |                         |
+| Swagger (docs)      | http://localhost:8001/api/docs/     |                         |
+| Panel admina Django | http://localhost:8001/admin/        | admin / admin           |
+| Adminer (baza)      | http://localhost:8081               | warhammer / warhammer, baza `warhammer` |
+| MinIO (zdjęcia)     | http://localhost:9001               | minio / minio12345      |
+| Mailpit (maile)     | http://localhost:8025               |                         |
+| PostgreSQL          | localhost:5434                      | warhammer / warhammer   |
+
+Przydatne komendy:
+
+```bash
+docker compose exec api python manage.py startapp nazwa apps/nazwa   # nowa aplikacja
+docker compose exec api python manage.py makemigrations
+docker compose exec api python manage.py shell_plus                  # shell z auto-importem modeli
+docker compose exec api pytest
+docker compose exec api ruff check . --fix
+docker compose down -v                                               # reset bazy i plików
+```
+
+Debugowanie: ustaw `DEBUGPY=1` w `.env`, zrestartuj `api` i podłącz debugger (VS Code / PyCharm)
+na `localhost:5678` (mapowanie ścieżek: `./api` → `/app`).
+
+Logowanie z aplikacji mobilnej: `POST /api/auth/token/` (JWT), odświeżanie `POST /api/auth/token/refresh/`.
