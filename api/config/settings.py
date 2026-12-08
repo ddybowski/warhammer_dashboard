@@ -30,6 +30,8 @@ INSTALLED_APPS = [
     # local
     "apps.core",
     "apps.accounts",
+    "apps.catalog",
+    "apps.projects",
 ]
 
 if DEBUG:
@@ -175,6 +177,10 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SWAGGER_UI_SETTINGS": {"persistAuthorization": True},
     "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {
+        "ProjectStatusEnum": "apps.projects.models.Project.Status",
+        "MiniatureRequestStatusEnum": "apps.catalog.models.MiniatureRequest.Status",
+    },
 }
 
 # --- CORS (aplikacja mobilna / web w dev) ---

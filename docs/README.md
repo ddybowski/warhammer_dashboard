@@ -1,0 +1,18 @@
+# Dokumentacja – mapa
+
+| Plik | Co zawiera | Kiedy aktualizować |
+|------|------------|--------------------|
+| [../CLAUDE.md](../CLAUDE.md) | zasady pracy, stack, struktura | przy zmianie zasad/stacku |
+| [architecture.md](architecture.md) | architektura, usługi dockera, przepływ danych | nowa usługa / integracja |
+| [domain.md](domain.md) | model danych i słownik pojęć | każda zmiana modeli |
+| [api.md](api.md) | lista endpointów i konwencje API | każdy nowy/zmieniony endpoint |
+| [decisions.md](decisions.md) | dziennik decyzji (co, dlaczego, kiedy) | każda decyzja z wywiadu / techniczna |
+| [auth.md](auth.md) | konta i logowanie JWT (dla aplikacji mobilnej) | zmiany w kontach |
+| [frontend.md](frontend.md) | zasady frontu mobilnego, lista ekranów | nowe ekrany |
+| [features/](features/) | specyfikacje funkcji z wywiadów | przed i po implementacji funkcji |
+
+## Funkcje
+| # | Funkcja | Status |
+|---|---------|--------|
+| 00 | [Konta i logowanie](auth.md) | API gotowe |
+| 01 | [Projekty malowania](features/01-projekty-malowania.md) | API gotowe (65 testów), front – do zrobienia |
