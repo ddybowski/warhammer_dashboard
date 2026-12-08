@@ -42,6 +42,13 @@ if DEBUG:
     except ImportError:
         pass
 
+try:
+    import django_migration_linter  # noqa: F401
+
+    INSTALLED_APPS.append("django_migration_linter")
+except ImportError:
+    pass
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",

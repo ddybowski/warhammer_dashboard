@@ -10,6 +10,7 @@ Format: data – decyzja – powód / źródło.
 - **Proces: wywiad przed każdą funkcją + dokumentacja w `docs/`** – prośba właściciela.
 - **Podział: Opus planuje, Sonnet implementuje** – prośba właściciela.
 - **Front: React Native (Expo), na start proste widoki**; później odtwarzanie ekranów ze zdjęć/Figmy.
+- **CI: GitHub Actions sprawdza migracje przy każdym PR** (brakujące/konfliktowe migracje, migracje od zera, aktualizacja z gałęzi bazowej, wycofanie i ponowne zastosowanie, lint niekompatybilności) – migracje muszą być odwracalne i bezpieczne dla wdrożeń bez przestoju; szczegóły: [ci.md](ci.md).
 
 ### Wywiad: projekty malowania (funkcja 01)
 - Katalog figurek uzupełnia **tylko admin**. Dane figurki: system gry, frakcja, zdjęcie, producent.

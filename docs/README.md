@@ -9,6 +9,7 @@
 | [decisions.md](decisions.md) | dziennik decyzji (co, dlaczego, kiedy) | każda decyzja z wywiadu / techniczna |
 | [auth.md](auth.md) | konta i logowanie JWT (dla aplikacji mobilnej) | zmiany w kontach |
 | [frontend.md](frontend.md) | zasady frontu mobilnego, lista ekranów | nowe ekrany |
+| [ci.md](ci.md) | CI: sprawdzanie migracji bazy na każdym PR, uruchamianie lokalne | zmiana workflow / skryptów migracji |
 | [features/](features/) | specyfikacje funkcji z wywiadów | przed i po implementacji funkcji |
 
 ## Funkcje

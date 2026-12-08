@@ -32,6 +32,7 @@ poradniki, społeczność, kolekcja farb i narzędzi.
 docker compose exec api pytest                 # testy
 docker compose exec api ruff check . --fix     # lint
 docker compose exec api python manage.py makemigrations
+scripts/check_migrations.sh main               # walidacja migracji jak w CI (lokalnie, z kat. głównego; zob. docs/ci.md)
 docker compose exec api python manage.py import_paints /docs/samples/paints_sample.csv
 ```
 
