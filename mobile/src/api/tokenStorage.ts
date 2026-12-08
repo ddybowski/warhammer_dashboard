@@ -1,4 +1,15 @@
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStoreNative from 'expo-secure-store';
+import { Platform } from 'react-native';
+
+// expo-secure-store nie działa w przeglądarce – w wersji web (tylko podgląd deweloperski) używamy localStorage.
+const SecureStore =
+  Platform.OS === 'web'
+    ? {
+        getItemAsync: async (key: string) => globalThis.localStorage?.getItem(key) ?? null,
+        setItemAsync: async (key: string, value: string) => globalThis.localStorage?.setItem(key, value),
+        deleteItemAsync: async (key: string) => globalThis.localStorage?.removeItem(key),
+      }
+    : SecureStoreNative;
 
 import type { Tokens } from './types';
 
