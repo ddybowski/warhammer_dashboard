@@ -13,6 +13,7 @@ def extract_uid_token(body):
 
 # --- rejestracja ---------------------------------------------------------------
 
+
 def test_register_returns_tokens_and_sends_verification_email(api_client):
     res = api_client.post(
         "/api/auth/register/",
@@ -46,6 +47,7 @@ def test_register_rejects_weak_password(api_client):
 
 
 # --- logowanie / tokeny --------------------------------------------------------
+
 
 def test_login_with_email_case_insensitive(api_client, user, password):
     res = api_client.post("/api/auth/token/", {"email": "MARINE@example.com", "password": password}, format="json")
@@ -82,6 +84,7 @@ def test_protected_endpoint_requires_token(api_client):
 
 # --- wylogowanie ---------------------------------------------------------------
 
+
 def test_logout_blacklists_refresh(auth_client):
     refresh = auth_client.tokens["refresh"]
     assert auth_client.post("/api/auth/logout/", {"refresh": refresh}, format="json").status_code == 204
@@ -107,6 +110,7 @@ def test_logout_all_revokes_every_device(auth_client, user):
 
 
 # --- hasło ---------------------------------------------------------------------
+
 
 def test_change_password(auth_client, user, password):
     res = auth_client.post(
@@ -158,6 +162,7 @@ def test_password_reset_unknown_email_does_not_leak(api_client):
 
 # --- weryfikacja e-maila -------------------------------------------------------
 
+
 def test_email_verification(api_client, user):
     from apps.accounts.services import send_verification_email
 
@@ -178,6 +183,7 @@ def test_email_verification_invalid_token(api_client, user):
 
 
 # --- profil --------------------------------------------------------------------
+
 
 def test_me_get_and_patch(auth_client):
     assert auth_client.get("/api/users/me/").data["username"] == "ultramarine"
@@ -207,6 +213,7 @@ def test_delete_account_requires_password(auth_client, user, password, django_us
 
 
 # --- throttling ----------------------------------------------------------------
+
 
 def test_login_is_throttled(api_client, user, settings):
     from rest_framework.throttling import ScopedRateThrottle

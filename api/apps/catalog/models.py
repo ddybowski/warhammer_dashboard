@@ -60,6 +60,31 @@ class Manufacturer(models.Model):
         return self.name
 
 
+class MiniatureKind(models.Model):
+    """Typ figurki (Rycerz, Ork, Nieumarły…) – słownik edytowany przez admina."""
+
+    name = models.CharField("nazwa", max_length=60, unique=True)
+    order = models.PositiveIntegerField("kolejność", default=0)
+    is_active = models.BooleanField("aktywny", default=True)
+
+    class Meta:
+        verbose_name = "typ figurki"
+        verbose_name_plural = "typy figurek"
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class MiniatureQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        """Figurki z katalogu + własne figurki użytkownika."""
+        q = models.Q(owner__isnull=True, is_active=True)
+        if user is not None and user.is_authenticated:
+            q |= models.Q(owner=user)
+        return self.filter(q)
+
+
 class Miniature(TimeStampedModel):
     name = models.CharField("nazwa", max_length=200)
     game_system = models.ForeignKey(
@@ -69,8 +94,27 @@ class Miniature(TimeStampedModel):
     manufacturer = models.ForeignKey(
         Manufacturer, verbose_name="producent", on_delete=models.SET_NULL, null=True, blank=True
     )
+    kind = models.ForeignKey(
+        MiniatureKind,
+        verbose_name="typ",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="miniatures",
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="właściciel",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="custom_miniatures",
+        help_text="Puste = figurka z katalogu (widoczna dla wszystkich).",
+    )
     image = models.ImageField("zdjęcie poglądowe", upload_to="catalog/miniatures/", blank=True)
     is_active = models.BooleanField("aktywna", default=True)
+
+    objects = MiniatureQuerySet.as_manager()
 
     class Meta:
         verbose_name = "figurka"
@@ -79,6 +123,10 @@ class Miniature(TimeStampedModel):
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_custom(self) -> bool:
+        return self.owner_id is not None
 
 
 class MiniatureRequest(TimeStampedModel):
@@ -90,7 +138,9 @@ class MiniatureRequest(TimeStampedModel):
         REJECTED = "rejected", "odrzucone"
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, verbose_name="zgłaszający", on_delete=models.CASCADE,
+        settings.AUTH_USER_MODEL,
+        verbose_name="zgłaszający",
+        on_delete=models.CASCADE,
         related_name="miniature_requests",
     )
     name = models.CharField("nazwa figurki", max_length=200)
@@ -99,7 +149,11 @@ class MiniatureRequest(TimeStampedModel):
     note = models.TextField("uwagi", blank=True)
     status = models.CharField("status", max_length=10, choices=Status.choices, default=Status.PENDING)
     miniature = models.ForeignKey(
-        Miniature, verbose_name="figurka w katalogu", on_delete=models.SET_NULL, null=True, blank=True,
+        Miniature,
+        verbose_name="figurka w katalogu",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         help_text="Ustaw przy akceptacji – projekty z tego zgłoszenia zostaną podpięte pod tę figurkę.",
     )
     admin_note = models.TextField("odpowiedź admina", blank=True)
@@ -152,6 +206,7 @@ class Paint(models.Model):
         METALLIC = "metallic", "metaliczna"
         TECHNICAL = "technical", "techniczna"
         PRIMER = "primer", "podkład"
+        VARNISH = "varnish", "lakier"
         AIR = "air", "aerografowa"
         OTHER = "other", "inna"
 
@@ -159,7 +214,9 @@ class Paint(models.Model):
     name = models.CharField("nazwa", max_length=100)
     type = models.CharField("rodzaj", max_length=10, choices=Type.choices, default=Type.OTHER)
     hex_color = models.CharField(
-        "kolor (HEX)", max_length=7, blank=True,
+        "kolor (HEX)",
+        max_length=7,
+        blank=True,
         validators=[RegexValidator(r"^#[0-9A-Fa-f]{6}$", "Podaj kolor w formacie #RRGGBB")],
     )
     is_active = models.BooleanField("aktywna", default=True)
@@ -217,8 +274,13 @@ class Tool(TimeStampedModel):
     category = models.CharField("kategoria", max_length=10, choices=Category.choices, default=Category.OTHER)
     brand = models.CharField("marka", max_length=100, blank=True)
     owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL, verbose_name="właściciel", on_delete=models.CASCADE, null=True, blank=True,
-        related_name="custom_tools", help_text="Puste = narzędzie z katalogu (widoczne dla wszystkich).",
+        settings.AUTH_USER_MODEL,
+        verbose_name="właściciel",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="custom_tools",
+        help_text="Puste = narzędzie z katalogu (widoczne dla wszystkich).",
     )
     is_active = models.BooleanField("aktywne", default=True)
 

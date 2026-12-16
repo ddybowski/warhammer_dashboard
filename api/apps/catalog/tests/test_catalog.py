@@ -1,6 +1,7 @@
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from rest_framework.test import APIClient
 
 from apps.catalog.models import Paint, PaintBrand, PaintRange, Technique, Tool
 
@@ -109,3 +110,100 @@ def test_import_paints_reports_bad_hex(tmp_path, capsys):
 def test_import_paints_missing_file():
     with pytest.raises(CommandError):
         call_command("import_paints", "/nie/ma/takiego.csv")
+
+
+# --- Półka, typy figurek, własne figurki -----------------------------------
+
+
+def test_miniature_kinds_list_seeded(api_client):
+    response = api_client.get("/api/catalog/miniature-kinds/")
+    assert response.status_code == 200
+    assert [k["name"] for k in response.data] == ["Rycerz", "Ork", "Nieumarły", "Potwór", "Inne"]
+
+
+def test_paint_varnish_filter(api_client, paint):
+    Paint.objects.create(range=paint.range, name="Matowy", type="varnish")
+    found = api_client.get("/api/catalog/paints/?type=varnish").data
+    assert [p["name"] for p in found["results"]] == ["Matowy"]
+
+
+def test_paint_shelf_status_anonymous_null_and_auth_reflects(api_client, auth_client, user, paint):
+    from apps.shelf.models import ShelfPaint
+
+    assert api_client.get("/api/catalog/paints/").data["results"][0]["shelf_status"] is None
+    assert auth_client.get("/api/catalog/paints/").data["results"][0]["shelf_status"] is None
+    ShelfPaint.objects.create(user=user, paint=paint, status="low")
+    assert auth_client.get("/api/catalog/paints/").data["results"][0]["shelf_status"] == "low"
+    assert auth_client.get(f"/api/catalog/paints/{paint.pk}/").data["shelf_status"] == "low"
+
+
+def test_create_own_miniature(auth_client, user):
+    from apps.catalog.models import Miniature, MiniatureKind
+
+    kind = MiniatureKind.objects.get(name="Potwór")
+    response = auth_client.post("/api/catalog/miniatures/", {"name": "Smok 3D", "kind": kind.pk}, format="json")
+    assert response.status_code == 201
+    assert response.data["is_custom"] is True
+    assert response.data["kind"] == {"id": kind.pk, "name": "Potwór"}
+    assert Miniature.objects.get(pk=response.data["id"]).owner == user
+
+
+def test_create_own_miniature_validation(auth_client, png_file):
+    from apps.catalog.models import Faction, GameSystem
+
+    system = GameSystem.objects.create(name="A")
+    other = GameSystem.objects.create(name="B")
+    faction = Faction.objects.create(game_system=other, name="F")
+    bad = auth_client.post(
+        "/api/catalog/miniatures/", {"name": "X", "game_system": system.pk, "faction": faction.pk}, format="json"
+    )
+    assert bad.status_code == 400 and "faction" in bad.data
+    assert auth_client.post("/api/catalog/miniatures/", {"name": "x", "kind": 9999}, format="json").status_code == 400
+    assert auth_client.post("/api/catalog/miniatures/", {}, format="json").status_code == 400
+    with_image = auth_client.post("/api/catalog/miniatures/", {"name": "Z", "image": png_file()}, format="multipart")
+    assert with_image.status_code == 201 and with_image.data["image"]
+    assert APIClient().post("/api/catalog/miniatures/", {"name": "x"}, format="json").status_code == 401
+
+
+def test_own_miniature_visibility_and_filters(auth_client, other_client, user, miniature):
+    from apps.catalog.models import Miniature, MiniatureKind
+
+    kind = MiniatureKind.objects.get(name="Ork")
+    mine = Miniature.objects.create(name="Moja", owner=user, kind=kind)
+    Miniature.objects.create(name="Cudza", owner=mine.owner.__class__.objects.get(email="ork@example.com"))
+
+    names = {m["name"] for m in results(auth_client.get("/api/catalog/miniatures/"))}
+    assert names == {"Intercessor", "Moja"}
+    assert [m["name"] for m in results(auth_client.get("/api/catalog/miniatures/?source=mine"))] == ["Moja"]
+    assert [m["name"] for m in results(auth_client.get("/api/catalog/miniatures/?source=catalog"))] == ["Intercessor"]
+    assert [m["name"] for m in results(auth_client.get(f"/api/catalog/miniatures/?kind={kind.pk}"))] == ["Moja"]
+    assert auth_client.get(f"/api/catalog/miniatures/{mine.pk}/").status_code == 200
+    assert other_client.get(f"/api/catalog/miniatures/{mine.pk}/").status_code == 404
+    assert "Moja" not in {m["name"] for m in results(other_client.get("/api/catalog/miniatures/"))}
+
+
+def test_edit_own_miniature_and_forbid_catalog(auth_client, user, miniature):
+    from apps.catalog.models import Miniature
+
+    mine = Miniature.objects.create(name="Moja", owner=user)
+    response = auth_client.patch(f"/api/catalog/miniatures/{mine.pk}/", {"name": "Nowa"}, format="json")
+    assert response.status_code == 200 and response.data["name"] == "Nowa"
+    forbidden = auth_client.patch(f"/api/catalog/miniatures/{miniature.pk}/", {"name": "x"}, format="json")
+    assert forbidden.status_code == 403
+    assert forbidden.data["detail"] == "Można edytować tylko własne figurki."
+    assert auth_client.delete(f"/api/catalog/miniatures/{miniature.pk}/").status_code == 403
+
+
+def test_delete_own_miniature_blocked_when_used(auth_client, user):
+    from apps.catalog.models import Miniature
+    from apps.shelf.models import ShelfMiniature
+
+    unused = Miniature.objects.create(name="Wolna", owner=user)
+    assert auth_client.delete(f"/api/catalog/miniatures/{unused.pk}/").status_code == 204
+
+    used = Miniature.objects.create(name="Uzywana", owner=user)
+    ShelfMiniature.objects.create(user=user, miniature=used)
+    response = auth_client.delete(f"/api/catalog/miniatures/{used.pk}/")
+    assert response.status_code == 400
+    assert "nie można jej usunąć" in response.data["detail"]
+    assert Miniature.objects.filter(pk=used.pk).exists()

@@ -5,6 +5,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.catalog.admin import link_projects_to_miniature
 from apps.catalog.models import MiniatureRequest, Tool
+from apps.projects import services
 from apps.projects.models import Project, ProjectPhoto, Stage, Step
 
 pytestmark = pytest.mark.django_db
@@ -16,14 +17,18 @@ def results(response):
 
 @pytest.fixture
 def project(user, miniature):
-    return Project.objects.create(owner=user, name="Moi Marines", miniature=miniature)
+    project = Project.objects.create(owner=user, name="Moi Marines", miniature=miniature)
+    services.add_figures(project, ["Figurka 1"])
+    return project
 
 
 @pytest.fixture
 def public_project(other_user, miniature):
-    return Project.objects.create(
+    project = Project.objects.create(
         owner=other_user, name="Publiczny Ork", miniature=miniature, visibility=Project.Visibility.PUBLIC
     )
+    services.add_figures(project, ["Figurka 1"])
+    return project
 
 
 def make_step(client, stage_id, **payload):
@@ -169,8 +174,10 @@ def test_stage_update_and_delete(auth_client, project):
 def test_step_create_with_paints_technique_tools(auth_client, project, paint, paint2, technique, catalog_tool):
     stage = Stage.objects.create(project=project, name="Kaptur")
     step = make_step(
-        auth_client, stage.pk,
-        technique=technique.pk, note="Cienko",
+        auth_client,
+        stage.pk,
+        technique=technique.pk,
+        note="Cienko",
         paints=[{"paint": paint.pk, "note": "1:1"}, {"paint": paint2.pk}],
         tools=[catalog_tool.pk],
     )
@@ -249,9 +256,9 @@ def test_project_photo_patch_cover_and_delete_cover(auth_client, project, png_fi
 
 
 def test_project_photo_of_other_user_is_404(auth_client, other_client, project, png_file):
-    photo_id = auth_client.post(
-        f"/api/projects/{project.pk}/photos/", {"image": png_file()}, format="multipart"
-    ).data["id"]
+    photo_id = auth_client.post(f"/api/projects/{project.pk}/photos/", {"image": png_file()}, format="multipart").data[
+        "id"
+    ]
     assert other_client.delete(f"/api/project-photos/{photo_id}/").status_code == 404
     assert other_client.patch(f"/api/project-photos/{photo_id}/", {"caption": "x"}, format="json").status_code == 404
 
@@ -279,8 +286,13 @@ def test_step_photo_upload_and_delete(auth_client, project, png_file):
 def build_full_project(client, project, paint, paint2, technique, tool):
     stage = client.post(f"/api/projects/{project.pk}/stages/", {"name": "Kaptur"}, format="json").data
     step = make_step(
-        client, stage["id"], technique=technique.pk, note="Warstwa 1", is_done=True,
-        paints=[{"paint": paint.pk, "note": "1:1"}, {"paint": paint2.pk}], tools=[tool.pk],
+        client,
+        stage["id"],
+        technique=technique.pk,
+        note="Warstwa 1",
+        is_done=True,
+        paints=[{"paint": paint.pk, "note": "1:1"}, {"paint": paint2.pk}],
+        tools=[tool.pk],
     )
     return stage, step
 

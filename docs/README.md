@@ -18,3 +18,5 @@
 | 00 | [Konta i logowanie](auth.md) | API gotowe |
 | 01 | [Projekty malowania](features/01-projekty-malowania.md) | API gotowe (testy w `api/`), front – w aplikacji mobilnej v1 |
 | 02 | [Aplikacja mobilna v1](features/02-aplikacja-mobilna-v1.md) | Aplikacja mobilna v1 – zbudowana, do przetestowania na telefonie |
+| 03 | [Duplikaty farb](features/03-duplikaty-farb.md) | Specyfikacja (wywiad) – nie zaimplementowane |
+| 04 | [Półka](features/04-polka.md) | API gotowe · Mobile, QA – nie rozpoczęte |
