@@ -1,0 +1,128 @@
+{
+  "folders": [
+    {
+      "name": "Warhammer Painting Hub (root)",
+      "path": "."
+    },
+    {
+      "name": "API (Django)",
+      "path": "api"
+    },
+    {
+      "name": "Mobile (Expo)",
+      "path": "mobile"
+    },
+    {
+      "name": "Docs",
+      "path": "docs"
+    }
+  ],
+  "settings": {
+    "files.eol": "\n",
+    "files.exclude": {
+      "**/__pycache__": true,
+      "**/.pytest_cache": true,
+      "**/.ruff_cache": true,
+      "**/node_modules": true,
+      "**/.expo": true
+    },
+    "search.exclude": {
+      "**/node_modules": true,
+      "mobile/src/api/schema.d.ts": true
+    },
+    "[python]": {
+      "editor.defaultFormatter": "charliermarsh.ruff",
+      "editor.formatOnSave": true
+    },
+    "[typescript]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[typescriptreact]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "typescript.tsdk": "mobile/node_modules/typescript/lib"
+  },
+  "extensions": {
+    "recommendations": [
+      "ms-python.python",
+      "charliermarsh.ruff",
+      "batisteo.vscode-django",
+      "dbaeumer.vscode-eslint",
+      "esbenp.prettier-vscode",
+      "expo.vscode-expo-tools",
+      "ms-azuretools.vscode-containers",
+      "github.vscode-github-actions",
+      "redhat.vscode-yaml"
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Backend: start (docker compose up)",
+        "type": "shell",
+        "command": "docker compose up -d --build",
+        "problemMatcher": [],
+        "options": {
+          "cwd": "${workspaceFolder:Warhammer Painting Hub (root)}"
+        }
+      },
+      {
+        "label": "Backend: logi API",
+        "type": "shell",
+        "command": "docker compose logs -f api",
+        "problemMatcher": [],
+        "options": {
+          "cwd": "${workspaceFolder:Warhammer Painting Hub (root)}"
+        }
+      },
+      {
+        "label": "Backend: testy (pytest)",
+        "type": "shell",
+        "command": "docker compose exec api pytest -q",
+        "problemMatcher": [],
+        "options": {
+          "cwd": "${workspaceFolder:Warhammer Painting Hub (root)}"
+        }
+      },
+      {
+        "label": "Backend: migracje (makemigrations)",
+        "type": "shell",
+        "command": "docker compose exec api python manage.py makemigrations",
+        "problemMatcher": [],
+        "options": {
+          "cwd": "${workspaceFolder:Warhammer Painting Hub (root)}"
+        }
+      },
+      {
+        "label": "Backend: stop",
+        "type": "shell",
+        "command": "docker compose down",
+        "problemMatcher": [],
+        "options": {
+          "cwd": "${workspaceFolder:Warhammer Painting Hub (root)}"
+        }
+      },
+      {
+        "label": "Mobile: start Expo",
+        "type": "shell",
+        "command": "mobile\\start-mobile.cmd",
+        "problemMatcher": [],
+        "options": {
+          "cwd": "${workspaceFolder:Warhammer Painting Hub (root)}"
+        }
+      },
+      {
+        "label": "Mobile: typecheck",
+        "type": "shell",
+        "command": "npx tsc --noEmit",
+        "options": {
+          "cwd": "${workspaceFolder:Mobile (Expo)}"
+        },
+        "problemMatcher": [
+          "$tsc"
+        ]
+      }
+    ]
+  }
+}

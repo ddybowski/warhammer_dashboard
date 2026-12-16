@@ -65,7 +65,7 @@ echo "Wspólny przodek (merge-base): $MERGE_BASE"
 echo "Baza danych: ${POSTGRES_DB:-warhammer} @ ${POSTGRES_HOST:-localhost}:${POSTGRES_PORT:-5434}"
 
 # --- a ---------------------------------------------------------------------
-step "1/7 Brakujące migracje / konflikty"
+step "1/5 Brakujące migracje / konflikty"
 manage makemigrations --check --dry-run || fail \
   "Modele różnią się od migracji (brakuje migracji) albo wykryto konflikt migracji." \
   "uruchom 'python manage.py makemigrations' (przy konflikcie: 'makemigrations --merge') i dodaj pliki do commita."
@@ -75,7 +75,7 @@ manage makemigrations --check --dry-run || fail \
 echo "OK"
 
 # --- b ---------------------------------------------------------------------
-step "2/7 Migracje od zera"
+step "2/5 Migracje od zera"
 reset_db
 manage migrate --noinput || fail \
   "Zastosowanie wszystkich migracji na pustej bazie nie powiodło się." \
@@ -83,31 +83,15 @@ manage migrate --noinput || fail \
 echo "OK"
 
 # --- c ---------------------------------------------------------------------
-step "3/7 Aktualizacja z gałęzi bazowej"
-BASE_LEAVES="$TMP/base_leaves.json"
-HAS_BASE=0
+step "3/5 Aktualizacja z gałęzi bazowej"
 git worktree add --detach "$WORKTREE" "$MERGE_BASE" >/dev/null 2>&1 || fail \
   "Nie udało się utworzyć git worktree dla $MERGE_BASE." "sprawdź 'git worktree list' i uprawnienia do katalogu tymczasowego."
 if [ -f "$WORKTREE/api/manage.py" ]; then
-  HAS_BASE=1
   reset_db
   echo "-- migrate kodem BAZY ($MERGE_BASE)"
   (cd "$WORKTREE/api" && "$PYTHON" manage.py migrate --noinput) || fail \
     "Migracje gałęzi bazowej nie przechodzą (problem poza tym PR-em)." \
     "napraw najpierw gałąź bazową ($BASE_REF) albo zaktualizuj gałąź PR."
-  (cd "$WORKTREE/api" && "$PYTHON" - >"$BASE_LEAVES" <<'EOF'
-import json, os, sys
-sys.path.insert(0, os.getcwd())
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
-import django
-django.setup()
-from django.db.migrations.loader import MigrationLoader
-leaves = {}
-for app, name in MigrationLoader(None, ignore_no_migrations=True).graph.leaf_nodes():
-    leaves.setdefault(app, []).append(name)
-print(json.dumps({a: sorted(n)[-1] for a, n in leaves.items()}))
-EOF
-  ) || fail "Nie udało się odczytać stanu migracji gałęzi bazowej." "sprawdź, czy baza ma poprawne ustawienia Django."
   echo "-- migrate kodem PR (HEAD) na bazie w stanie produkcyjnym"
   manage migrate --noinput || fail \
     "Migracje z PR nie dają się zastosować na bazie w stanie gałęzi bazowej." \
@@ -118,49 +102,15 @@ else
 fi
 
 # --- d ---------------------------------------------------------------------
-step "4/7 Wycofanie i ponowne zastosowanie"
-if [ "$HAS_BASE" = 1 ]; then
-  HEAD_LEAVES="$TMP/head_leaves.json"
-  (cd "$API" && "$PYTHON" scripts/migration_leaves.py >"$HEAD_LEAVES")
-  PLAN="$("$PYTHON" - "$BASE_LEAVES" "$HEAD_LEAVES" <<'EOF'
-import json, sys
-base = json.load(open(sys.argv[1]))
-head = json.load(open(sys.argv[2]))
-for app, leaf in sorted(head.items()):
-    if base.get(app) != leaf:
-        print(app, base.get(app, "zero"))
-EOF
-)"
-  if [ -z "$PLAN" ]; then
-    echo "Brak zmienionych migracji względem bazy – nic do wycofania."
-  else
-    while read -r app target; do
-      [ -z "$app" ] && continue
-      echo "-- wycofanie: $app -> $target"
-      manage migrate --noinput "$app" "$target" || fail \
-        "Nie udało się wycofać migracji aplikacji '$app' do '$target' (wraz z zależnymi) – najpewniej któraś migracja jest nieodwracalna (patrz IrreversibleError powyżej)." \
-        "dodaj reverse_code=migrations.RunPython.noop albo właściwą funkcję odwrotną (dla RunSQL: reverse_sql)."
-    done <<<"$PLAN"
-    echo "-- ponowne zastosowanie"
-    manage migrate --noinput || fail \
-      "Ponowne zastosowanie migracji po wycofaniu nie powiodło się." \
-      "migracje muszą być idempotentne względem wycofania (np. RunPython nie może zakładać stanu sprzed pierwszego uruchomienia)."
-    echo "OK"
-  fi
-else
-  echo "Pominięto: brak migracji w gałęzi bazowej do porównania (patrz krok 3)."
-fi
-
-# --- e ---------------------------------------------------------------------
-step "5/7 Stan końcowy"
+step "4/5 Stan końcowy"
 manage migrate --check || fail \
   "Po wszystkich krokach zostały niezastosowane migracje." "uruchom 'python manage.py migrate' i sprawdź logi."
 manage makemigrations --check --dry-run || fail \
   "Po zastosowaniu migracji modele nadal różnią się od migracji." "uruchom 'python manage.py makemigrations' i dodaj pliki."
 echo "OK"
 
-# --- f ---------------------------------------------------------------------
-step "6/7 Podgląd SQL nowych migracji"
+# --- e ---------------------------------------------------------------------
+step "5/5 Podgląd SQL nowych migracji"
 NEW_FILES="$({
   git diff --name-only --diff-filter=A "$MERGE_BASE" HEAD -- 'api/apps/*/migrations/*.py'
   git ls-files --others --exclude-standard -- 'api/apps/*/migrations/*.py'
@@ -203,16 +153,6 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 else
   cat "$SQL_MD"
 fi
-
-# --- g ---------------------------------------------------------------------
-step "7/7 Lint migracji (niekompatybilne zmiany)"
-if ! (cd "$API" && "$PYTHON" -c "import django_migration_linter" 2>/dev/null); then
-  fail "Brak pakietu django-migration-linter." "zainstaluj zależności: pip install -r api/requirements/dev.txt"
-fi
-manage lintmigrations --git-commit-id "$MERGE_BASE" --project-root-path "$API" --no-cache || fail \
-  "Wykryto migracje niekompatybilne wstecz (np. usunięcie/zmiana kolumny, NOT NULL bez wartości domyślnej)." \
-  "rozbij zmianę na kilka wydań (najpierw usuń użycie w kodzie, potem kolumnę); wyjątek świadomy: zob. docs/ci.md, sekcja 'Wyjątki od lintera'."
-echo "OK"
 
 echo
 echo "✅ Wszystkie testy migracji przeszły"

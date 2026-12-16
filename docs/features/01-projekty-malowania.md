@@ -1,6 +1,6 @@
 # 01 – Projekty malowania
 
-Status: **API – gotowe**, **front – do zrobienia**. Źródło: wywiad z 2026-12-08 (patrz `../decisions.md`).
+Status: **API – gotowe**, **front – w aplikacji mobilnej v1** ([02](02-aplikacja-mobilna-v1.md)). Źródło: wywiad z 2026-12-08 (patrz `../decisions.md`).
 
 ## Cel
 Użytkownik zakłada projekt dla figurki, którą maluje, i zapisuje schemat malowania: z jakich
