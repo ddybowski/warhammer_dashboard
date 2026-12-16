@@ -61,3 +61,12 @@ Debugowanie: ustaw `DEBUGPY=1` w `.env`, zrestartuj `api` i podłącz debugger (
 na `localhost:5678` (mapowanie ścieżek: `./api` → `/app`).
 
 Logowanie z aplikacji mobilnej: `POST /api/auth/token/` (JWT), odświeżanie `POST /api/auth/token/refresh/`.
+
+## Aplikacja mobilna
+Aplikacja w React Native (Expo, SDK 58) leży w `mobile/`. Test na telefonie z **Expo Go** (telefon i komputer w tej samej sieci Wi-Fi):
+1. uruchom backend: `start.cmd`,
+2. uruchom aplikację: `mobile\start-mobile.cmd` (sam ustawi adres API i adres zdjęć, doinstaluje zależności i pokaże kod QR),
+3. zeskanuj kod QR w Expo Go i zaloguj się kontem testowym `tester@example.com` / `Malowanie123!` (tworzy je komenda `seed_dev` przy starcie API w trybie dev).
+
+Szczegóły i rozwiązywanie problemów (zapora, Wi-Fi, adres zdjęć): [docs/frontend.md](docs/frontend.md).
+

@@ -16,6 +16,9 @@ if [ -n "$DJANGO_SUPERUSER_USERNAME" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; t
 fi
 
 if [ "$DJANGO_DEBUG" = "true" ] || [ "$DJANGO_DEBUG" = "1" ]; then
+  echo ">> Dane deweloperskie (konto tester@example.com)"
+  python manage.py seed_dev || echo "seed_dev nie powiódł się"
+
   if [ "$DEBUGPY" = "1" ]; then
     echo ">> Start z debugpy (port 5678) – bez auto-reload"
     exec python -m debugpy --listen 0.0.0.0:5678 manage.py runserver 0.0.0.0:8000 --noreload
