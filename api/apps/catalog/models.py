@@ -90,7 +90,9 @@ class MiniatureRequest(TimeStampedModel):
         REJECTED = "rejected", "odrzucone"
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, verbose_name="zgłaszający", on_delete=models.CASCADE,
+        settings.AUTH_USER_MODEL,
+        verbose_name="zgłaszający",
+        on_delete=models.CASCADE,
         related_name="miniature_requests",
     )
     name = models.CharField("nazwa figurki", max_length=200)
@@ -99,7 +101,11 @@ class MiniatureRequest(TimeStampedModel):
     note = models.TextField("uwagi", blank=True)
     status = models.CharField("status", max_length=10, choices=Status.choices, default=Status.PENDING)
     miniature = models.ForeignKey(
-        Miniature, verbose_name="figurka w katalogu", on_delete=models.SET_NULL, null=True, blank=True,
+        Miniature,
+        verbose_name="figurka w katalogu",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         help_text="Ustaw przy akceptacji – projekty z tego zgłoszenia zostaną podpięte pod tę figurkę.",
     )
     admin_note = models.TextField("odpowiedź admina", blank=True)
@@ -159,7 +165,9 @@ class Paint(models.Model):
     name = models.CharField("nazwa", max_length=100)
     type = models.CharField("rodzaj", max_length=10, choices=Type.choices, default=Type.OTHER)
     hex_color = models.CharField(
-        "kolor (HEX)", max_length=7, blank=True,
+        "kolor (HEX)",
+        max_length=7,
+        blank=True,
         validators=[RegexValidator(r"^#[0-9A-Fa-f]{6}$", "Podaj kolor w formacie #RRGGBB")],
     )
     is_active = models.BooleanField("aktywna", default=True)
@@ -217,8 +225,13 @@ class Tool(TimeStampedModel):
     category = models.CharField("kategoria", max_length=10, choices=Category.choices, default=Category.OTHER)
     brand = models.CharField("marka", max_length=100, blank=True)
     owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL, verbose_name="właściciel", on_delete=models.CASCADE, null=True, blank=True,
-        related_name="custom_tools", help_text="Puste = narzędzie z katalogu (widoczne dla wszystkich).",
+        settings.AUTH_USER_MODEL,
+        verbose_name="właściciel",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="custom_tools",
+        help_text="Puste = narzędzie z katalogu (widoczne dla wszystkich).",
     )
     is_active = models.BooleanField("aktywne", default=True)
 

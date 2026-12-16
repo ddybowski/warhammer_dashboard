@@ -176,7 +176,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
-        tags=TAG, summary="Zmień kolejność etapów", request=s.ReorderSerializer,
+        tags=TAG,
+        summary="Zmień kolejność etapów",
+        request=s.ReorderSerializer,
         responses={200: s.StageSerializer(many=True)},
     )
     @action(detail=True, methods=["post"], url_path="stages/reorder", pagination_class=None)
@@ -185,18 +187,20 @@ class ProjectViewSet(viewsets.ModelViewSet):
         serializer = s.ReorderSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         _reorder(project.stages.all(), serializer.validated_data["ids"])
-        stages = (
-            Stage.objects.filter(project=project)
-            .prefetch_related(*(f"steps__{p}" for p in STEP_PREFETCH))
-        )
+        stages = Stage.objects.filter(project=project).prefetch_related(*(f"steps__{p}" for p in STEP_PREFETCH))
         return Response(s.StageSerializer(stages, many=True, context=self.get_serializer_context()).data)
 
     @extend_schema(
-        tags=TAG, summary="Dodaj zdjęcie projektu", request={"multipart/form-data": s.ProjectPhotoSerializer},
+        tags=TAG,
+        summary="Dodaj zdjęcie projektu",
+        request={"multipart/form-data": s.ProjectPhotoSerializer},
         responses={201: s.ProjectPhotoSerializer},
     )
     @action(
-        detail=True, methods=["post"], url_path="photos", parser_classes=[MultiPartParser, FormParser],
+        detail=True,
+        methods=["post"],
+        url_path="photos",
+        parser_classes=[MultiPartParser, FormParser],
         pagination_class=None,
     )
     def photos(self, request, pk=None):
@@ -218,7 +222,9 @@ class _OwnedMixin:
 
 
 @extend_schema_view(
-    retrieve=extend_schema(tags=TAG), update=extend_schema(tags=TAG), partial_update=extend_schema(tags=TAG),
+    retrieve=extend_schema(tags=TAG),
+    update=extend_schema(tags=TAG),
+    partial_update=extend_schema(tags=TAG),
     destroy=extend_schema(tags=TAG),
 )
 class StageViewSet(
@@ -245,7 +251,9 @@ class StageViewSet(
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
-        tags=TAG, summary="Zmień kolejność kroków", request=s.ReorderSerializer,
+        tags=TAG,
+        summary="Zmień kolejność kroków",
+        request=s.ReorderSerializer,
         responses={200: s.StepSerializer(many=True)},
     )
     @action(detail=True, methods=["post"], url_path="steps/reorder")
@@ -259,7 +267,9 @@ class StageViewSet(
 
 
 @extend_schema_view(
-    retrieve=extend_schema(tags=TAG), update=extend_schema(tags=TAG), partial_update=extend_schema(tags=TAG),
+    retrieve=extend_schema(tags=TAG),
+    update=extend_schema(tags=TAG),
+    partial_update=extend_schema(tags=TAG),
     destroy=extend_schema(tags=TAG),
 )
 class StepViewSet(
@@ -275,7 +285,9 @@ class StepViewSet(
         return Step.objects.filter(stage__project__owner=self.request.user).prefetch_related(*STEP_PREFETCH)
 
     @extend_schema(
-        tags=TAG, summary="Dodaj zdjęcie kroku", request={"multipart/form-data": s.StepPhotoSerializer},
+        tags=TAG,
+        summary="Dodaj zdjęcie kroku",
+        request={"multipart/form-data": s.StepPhotoSerializer},
         responses={201: s.StepPhotoSerializer},
     )
     @action(detail=True, methods=["post"], url_path="photos", parser_classes=[MultiPartParser, FormParser])

@@ -177,8 +177,17 @@ class ProjectListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Project
         fields = [
-            "id", "name", "miniature", "miniature_name", "quantity", "status", "visibility",
-            "cover", "progress", "owner", "updated_at",
+            "id",
+            "name",
+            "miniature",
+            "miniature_name",
+            "quantity",
+            "status",
+            "visibility",
+            "cover",
+            "progress",
+            "owner",
+            "updated_at",
         ]
 
     @extend_schema_field(OpenApiTypes.URI)
@@ -204,8 +213,17 @@ class ProjectDetailSerializer(ProjectListSerializer):
 
     class Meta(ProjectListSerializer.Meta):
         fields = ProjectListSerializer.Meta.fields + [
-            "custom_miniature_name", "miniature_request", "description", "started_at", "finished_at",
-            "tools", "photos", "stages", "is_owner", "copied_from", "created_at",
+            "custom_miniature_name",
+            "miniature_request",
+            "description",
+            "started_at",
+            "finished_at",
+            "tools",
+            "photos",
+            "stages",
+            "is_owner",
+            "copied_from",
+            "created_at",
         ]
 
     def get_is_owner(self, obj) -> bool:
@@ -221,7 +239,9 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
     )
     tools = VisibleToolsField(many=True, required=False)
     request_catalog_addition = serializers.BooleanField(
-        write_only=True, required=False, default=False,
+        write_only=True,
+        required=False,
+        default=False,
         help_text="Przy własnej nazwie figurki: wyślij adminowi prośbę o dodanie jej do katalogu.",
     )
     quantity = serializers.IntegerField(min_value=1, max_value=999, required=False)
@@ -229,8 +249,18 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Project
         fields = [
-            "id", "name", "miniature", "custom_miniature_name", "request_catalog_addition", "quantity",
-            "status", "visibility", "description", "started_at", "finished_at", "tools",
+            "id",
+            "name",
+            "miniature",
+            "custom_miniature_name",
+            "request_catalog_addition",
+            "quantity",
+            "status",
+            "visibility",
+            "description",
+            "started_at",
+            "finished_at",
+            "tools",
         ]
 
     def validate(self, attrs):
@@ -261,7 +291,8 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
     def _request_catalog(self, project, request_flag):
         if request_flag and project.custom_miniature_name and not project.miniature_request_id:
             project.miniature_request = MiniatureRequest.objects.create(
-                user=project.owner, name=project.custom_miniature_name,
+                user=project.owner,
+                name=project.custom_miniature_name,
                 note=f"Zgłoszone przy tworzeniu projektu „{project.name}”.",
             )
             project.save(update_fields=["miniature_request"])

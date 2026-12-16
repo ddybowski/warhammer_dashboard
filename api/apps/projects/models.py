@@ -27,14 +27,22 @@ class Project(TimeStampedModel):
     )
     name = models.CharField("nazwa", max_length=150)
     miniature = models.ForeignKey(
-        Miniature, verbose_name="figurka z katalogu", on_delete=models.SET_NULL, null=True, blank=True,
+        Miniature,
+        verbose_name="figurka z katalogu",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="projects",
     )
     custom_miniature_name = models.CharField(
         "własna nazwa figurki", max_length=200, blank=True, help_text="Gdy figurki nie ma w katalogu."
     )
     miniature_request = models.ForeignKey(
-        MiniatureRequest, verbose_name="zgłoszenie do katalogu", on_delete=models.SET_NULL, null=True, blank=True,
+        MiniatureRequest,
+        verbose_name="zgłoszenie do katalogu",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="projects",
     )
     quantity = models.PositiveSmallIntegerField("liczba sztuk", default=1)
@@ -109,9 +117,7 @@ class Stage(TimeStampedModel):
 class Step(TimeStampedModel):
     stage = models.ForeignKey(Stage, verbose_name="etap", on_delete=models.CASCADE, related_name="steps")
     order = models.PositiveIntegerField("kolejność", default=0)
-    technique = models.ForeignKey(
-        Technique, verbose_name="technika", on_delete=models.SET_NULL, null=True, blank=True
-    )
+    technique = models.ForeignKey(Technique, verbose_name="technika", on_delete=models.SET_NULL, null=True, blank=True)
     note = models.TextField("notatka", blank=True)
     paints = models.ManyToManyField(Paint, through="StepPaint", verbose_name="farby", blank=True)
     tools = models.ManyToManyField(Tool, verbose_name="narzędzia", blank=True, related_name="steps")

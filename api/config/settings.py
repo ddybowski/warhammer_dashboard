@@ -2,6 +2,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -9,8 +10,20 @@ env = environ.Env()
 environ.Env.read_env(BASE_DIR / ".env", overwrite=False)
 
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
-SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-insecure-change-me-0123456789abcdefghijklmnop")
+_DEV_SECRET_KEY = "dev-insecure-change-me-0123456789abcdefghijklmnop"
+SECRET_KEY = env("DJANGO_SECRET_KEY", default=_DEV_SECRET_KEY)
+if not DEBUG and SECRET_KEY == _DEV_SECRET_KEY:
+    raise ImproperlyConfigured("Ustaw DJANGO_SECRET_KEY – klucz deweloperski jest niedozwolony przy DEBUG=false.")
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["*"] if DEBUG else [])
+
+# Produkcja: aplikacja stoi za reverse proxy z HTTPS.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = env.bool("DJANGO_SECURE_SSL_REDIRECT", default=True)
+    SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]  # healthcheck kontenera idzie po HTTP
+    SECURE_HSTS_SECONDS = env.int("DJANGO_SECURE_HSTS_SECONDS", default=0)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -171,9 +184,7 @@ SIMPLE_JWT = {
 }
 
 # Linki w mailach – domyślnie deep linki aplikacji mobilnej
-PASSWORD_RESET_URL = env(
-    "PASSWORD_RESET_URL", default="warhammerhub://reset-password?uid={uid}&token={token}"
-)
+PASSWORD_RESET_URL = env("PASSWORD_RESET_URL", default="warhammerhub://reset-password?uid={uid}&token={token}")
 EMAIL_VERIFY_URL = env("EMAIL_VERIFY_URL", default="warhammerhub://verify-email?uid={uid}&token={token}")
 PASSWORD_RESET_TIMEOUT = env.int("PASSWORD_RESET_TIMEOUT", default=60 * 60 * 24)
 

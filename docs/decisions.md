@@ -21,3 +21,10 @@ Format: data – decyzja – powód / źródło.
 - Struktura: **Projekt → Etapy → Kroki**; krok = kilka farb (z kolejnością i uwagą, np. „1:1”), technika, notatka, zdjęcia, narzędzia.
 - Projekt: nazwa, figurka, **liczba sztuk**, status (**planowany / w trakcie / wstrzymany / ukończony**), opis, zdjęcia (z okładką), daty startu/końca, widoczność (**prywatny/publiczny – wybór użytkownika**).
 - Kolejność etapów i kroków **zmienialna**, kroki **odhaczane** (postęp), projekt można **skopiować jako szablon**.
+
+## 2026-12-16 – przegląd stanu projektu
+- **Produkcja (`DJANGO_DEBUG=false`):** API nie wystartuje z domyślnym kluczem deweloperskim (`ImproperlyConfigured`);
+  bezpieczne ciasteczka, `SECURE_PROXY_SSL_HEADER` (API za reverse proxy z HTTPS), przekierowanie na HTTPS
+  (`DJANGO_SECURE_SSL_REDIRECT`, healthcheck `/api/health/` wyłączony z przekierowania), HSTS przez `DJANGO_SECURE_HSTS_SECONDS`
+  (domyślnie 0 – włączać świadomie, bo trudno wycofać).
+- **Kod API sformatowany `ruff format`** (wcześniej 9 plików odbiegało od formatu).

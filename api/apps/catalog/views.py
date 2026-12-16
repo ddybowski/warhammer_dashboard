@@ -45,9 +45,7 @@ class MiniatureViewSet(viewsets.ReadOnlyModelViewSet):
     search_fields = ["name", "faction__name", "game_system__name"]
 
 
-@extend_schema_view(
-    list=extend_schema(tags=TAG), retrieve=extend_schema(tags=TAG), create=extend_schema(tags=TAG)
-)
+@extend_schema_view(list=extend_schema(tags=TAG), retrieve=extend_schema(tags=TAG), create=extend_schema(tags=TAG))
 class MiniatureRequestViewSet(
     mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet
 ):
@@ -94,8 +92,12 @@ class TechniqueViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 @extend_schema_view(
-    list=extend_schema(tags=TAG), retrieve=extend_schema(tags=TAG), create=extend_schema(tags=TAG),
-    update=extend_schema(tags=TAG), partial_update=extend_schema(tags=TAG), destroy=extend_schema(tags=TAG),
+    list=extend_schema(tags=TAG),
+    retrieve=extend_schema(tags=TAG),
+    create=extend_schema(tags=TAG),
+    update=extend_schema(tags=TAG),
+    partial_update=extend_schema(tags=TAG),
+    destroy=extend_schema(tags=TAG),
 )
 class ToolViewSet(viewsets.ModelViewSet):
     """Narzędzia z katalogu + moje własne. POST dodaje własne narzędzie; edytować/usuwać można tylko własne."""
