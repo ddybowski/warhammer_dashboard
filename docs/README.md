@@ -17,3 +17,5 @@
 |---|---------|--------|
 | 00 | [Konta i logowanie](auth.md) | API gotowe |
 | 01 | [Projekty malowania](features/01-projekty-malowania.md) | API gotowe (65 testów), front – do zrobienia |
+| 03 | [Duplikaty farb](features/03-duplikaty-farb.md) | Specyfikacja (wywiad) – nie zaimplementowane |
+| 04 | [Półka](features/04-polka.md) | API gotowe · Mobile, QA – nie rozpoczęte |

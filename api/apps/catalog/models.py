@@ -60,6 +60,31 @@ class Manufacturer(models.Model):
         return self.name
 
 
+class MiniatureKind(models.Model):
+    """Typ figurki (Rycerz, Ork, Nieumarły…) – słownik edytowany przez admina."""
+
+    name = models.CharField("nazwa", max_length=60, unique=True)
+    order = models.PositiveIntegerField("kolejność", default=0)
+    is_active = models.BooleanField("aktywny", default=True)
+
+    class Meta:
+        verbose_name = "typ figurki"
+        verbose_name_plural = "typy figurek"
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class MiniatureQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        """Figurki z katalogu + własne figurki użytkownika."""
+        q = models.Q(owner__isnull=True, is_active=True)
+        if user is not None and user.is_authenticated:
+            q |= models.Q(owner=user)
+        return self.filter(q)
+
+
 class Miniature(TimeStampedModel):
     name = models.CharField("nazwa", max_length=200)
     game_system = models.ForeignKey(
@@ -69,8 +94,27 @@ class Miniature(TimeStampedModel):
     manufacturer = models.ForeignKey(
         Manufacturer, verbose_name="producent", on_delete=models.SET_NULL, null=True, blank=True
     )
+    kind = models.ForeignKey(
+        MiniatureKind,
+        verbose_name="typ",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="miniatures",
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="właściciel",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="custom_miniatures",
+        help_text="Puste = figurka z katalogu (widoczna dla wszystkich).",
+    )
     image = models.ImageField("zdjęcie poglądowe", upload_to="catalog/miniatures/", blank=True)
     is_active = models.BooleanField("aktywna", default=True)
+
+    objects = MiniatureQuerySet.as_manager()
 
     class Meta:
         verbose_name = "figurka"
@@ -79,6 +123,10 @@ class Miniature(TimeStampedModel):
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_custom(self) -> bool:
+        return self.owner_id is not None
 
 
 class MiniatureRequest(TimeStampedModel):
@@ -158,6 +206,7 @@ class Paint(models.Model):
         METALLIC = "metallic", "metaliczna"
         TECHNICAL = "technical", "techniczna"
         PRIMER = "primer", "podkład"
+        VARNISH = "varnish", "lakier"
         AIR = "air", "aerografowa"
         OTHER = "other", "inna"
 

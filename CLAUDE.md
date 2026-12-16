@@ -38,7 +38,8 @@ docker compose exec api python manage.py import_paints /docs/samples/paints_samp
 
 ## Struktura API (`api/`)
 - `config/` – ustawienia, główne URL-e
-- `apps/core` – health check, komenda `ensure_bucket`
+- `apps/core` – health check, komendy `ensure_bucket` i `seed_dev` (konto testowe + dane przykładowe, tylko dev), flagi funkcji (`entitlements.py`)
 - `apps/accounts` – użytkownik (logowanie e-mailem), JWT, profil
 - `apps/catalog` – katalogi: figurki, systemy gier, frakcje, producenci, farby, techniki, narzędzia, zgłoszenia figurek
-- `apps/projects` – projekty malowania: etapy, kroki, farby w krokach, zdjęcia, kopiowanie
+- `apps/projects` – projekty malowania: figurki projektu, etapy, kroki (odhaczane na figurkach), farby w krokach, zdjęcia, kopiowanie
+- `apps/shelf` – półka użytkownika: farby (mam / kończy się / potrzebuję, lista zakupów), narzędzia, figurki; flagi funkcji płatnych w `apps/core/entitlements.py`

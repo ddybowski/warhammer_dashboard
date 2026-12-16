@@ -99,6 +99,33 @@ class ProjectPhoto(TimeStampedModel):
         ordering = ["-is_cover", "created_at"]
 
 
+def project_figure_upload_to(instance, filename):
+    return f"projects/{instance.project_id}/figures/{filename}"
+
+
+class ProjectFigure(TimeStampedModel):
+    """Pojedyncza sztuka w projekcie (np. „Figurka 3”) – krok odhacza się na każdej osobno."""
+
+    project = models.ForeignKey(Project, verbose_name="projekt", on_delete=models.CASCADE, related_name="figures")
+    name = models.CharField("nazwa", max_length=100)
+    photo = models.ImageField("zdjęcie", upload_to=project_figure_upload_to, blank=True)
+    order = models.PositiveIntegerField("kolejność", default=0)
+    is_painted_override = models.BooleanField(
+        "pomalowana (ręcznie)",
+        null=True,
+        blank=True,
+        help_text="Puste = automatycznie (wszystkie kroki odhaczone); tak/nie = ręczne nadpisanie.",
+    )
+
+    class Meta:
+        verbose_name = "figurka w projekcie"
+        verbose_name_plural = "figurki w projekcie"
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return self.name
+
+
 class Stage(TimeStampedModel):
     project = models.ForeignKey(Project, verbose_name="projekt", on_delete=models.CASCADE, related_name="stages")
     name = models.CharField("nazwa", max_length=150, help_text="np. Kaptur, Pancerz, Skóra")
@@ -117,11 +144,17 @@ class Stage(TimeStampedModel):
 class Step(TimeStampedModel):
     stage = models.ForeignKey(Stage, verbose_name="etap", on_delete=models.CASCADE, related_name="steps")
     order = models.PositiveIntegerField("kolejność", default=0)
+    title = models.CharField("nazwa kroku", max_length=150, blank=True)
     technique = models.ForeignKey(Technique, verbose_name="technika", on_delete=models.SET_NULL, null=True, blank=True)
     note = models.TextField("notatka", blank=True)
     paints = models.ManyToManyField(Paint, through="StepPaint", verbose_name="farby", blank=True)
     tools = models.ManyToManyField(Tool, verbose_name="narzędzia", blank=True, related_name="steps")
-    is_done = models.BooleanField("zrobione", default=False)
+    done_figures = models.ManyToManyField(
+        ProjectFigure, verbose_name="figurki z odhaczonym krokiem", blank=True, related_name="done_steps"
+    )
+    is_done = models.BooleanField(
+        "zrobione", default=False, help_text="Wyliczane: krok odhaczony na wszystkich figurkach projektu."
+    )
     done_at = models.DateTimeField("zrobione o", null=True, blank=True)
 
     class Meta:

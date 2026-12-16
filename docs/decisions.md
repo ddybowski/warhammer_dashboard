@@ -28,3 +28,27 @@ Format: data – decyzja – powód / źródło.
   (`DJANGO_SECURE_SSL_REDIRECT`, healthcheck `/api/health/` wyłączony z przekierowania), HSTS przez `DJANGO_SECURE_HSTS_SECONDS`
   (domyślnie 0 – włączać świadomie, bo trudno wycofać).
 - **Kod API sformatowany `ruff format`** (wcześniej 9 plików odbiegało od formatu).
+
+## 2026-12-16 – duplikaty farb (funkcja 03)
+- Tożsamość farby zostaje `(range, name)`; kod producenta/EAN to **alias** w osobnej tabeli `PaintCode`, nie pole `Paint.code`
+  (makieta „Model danych Pracowni" przewidywała jedno pole – zastępujemy je tabelą).
+- Farby dodaje się przez **zgłoszenie + moderację** (jak `MiniatureRequest`), z podpowiedzią duplikatów.
+- Jedna farba, wiele kodów/nazw (`PaintCode`, `PaintAlias`); farby różnych marek nie są scalane, najwyżej „odpowiedniki" (później).
+- Scalanie duplikatów przez admina z `merged_into`. Szczegóły: [features/03-duplikaty-farb.md](features/03-duplikaty-farb.md).
+
+## 2026-12-16 – półka (funkcja 04, etap 1 prototypu „Pracownia”)
+- **Zakres etapu 1:** półka (farby, narzędzia, figurki), typy figurek, własne figurki, figurki w projekcie. Poradniki,
+  społeczność, modele 3D i sprzedaż – kolejne etapy, każdy z osobnym wywiadem.
+- **Etapy projektu zostają**, krok dostaje nazwę (`title`); **odhaczanie kroku osobno na każdej figurce** (`ProjectFigure`,
+  `Step.done_figures`). `Step.is_done` zostaje w bazie, ale jest wyliczane (zrobione = na wszystkich figurkach);
+  `PATCH is_done` odhacza/czyści wszystkie figurki – zgodność z aplikacją mobilną v1.
+- **`Project.quantity` zostaje** i jest zsynchronizowane z liczbą figurek (nie usuwamy kolumny – zasady migracji z [ci.md](ci.md)).
+- **Figurka gotowa** = wyliczona z odhaczeń, z ręcznym nadpisaniem (`is_painted_override`).
+- **Katalog figurek oficjalnych uzupełnia admin; własne figurki** (druk 3D, planszówki) dodaje użytkownik i widzi je tylko on
+  (`Miniature.owner`, wzorzec `visible_to` jak w narzędziach). Zgłoszenia do katalogu zostają.
+- **Podkłady i lakiery to farby** (`Paint.type`, nowy typ `varnish`); bez pola `Paint.code` – kody zgodnie z funkcją 03.
+- **Farba na półce ma status** Mam / Kończy się / Potrzebuję (`owned`/`low`/`wanted`); lista zakupów = `low` + `wanted`.
+- **Narzędzia i figurki na półce mają ilość i notatkę**; figurki mają 4 statusy (`unpainted`, `primed`, `in_progress`, `painted`).
+- **Typy figurek (`MiniatureKind`) to słownik admina.**
+- **Funkcje płatne przez flagi** (`apps/core/entitlements.py`, `has_feature`): lista zakupów jest za flagą `shopping_list`,
+  na razie dostępna dla wszystkich – plan Pro włączymy bez zmiany endpointów.

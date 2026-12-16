@@ -1,6 +1,5 @@
 from django.db import transaction
 from django.db.models import Max
-from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -8,7 +7,8 @@ from rest_framework import serializers
 from apps.catalog.models import Miniature, MiniatureRequest, Paint, Technique, Tool
 from apps.catalog.serializers import MiniatureShortSerializer, PaintSerializer, TechniqueSerializer, ToolSerializer
 
-from .models import Project, ProjectPhoto, Stage, Step, StepPaint, StepPhoto
+from . import services
+from .models import Project, ProjectFigure, ProjectPhoto, Stage, Step, StepPaint, StepPhoto
 
 MAX_IMAGE_MB = 10
 
@@ -24,6 +24,13 @@ class VisibleToolsField(serializers.PrimaryKeyRelatedField):
 
     def get_queryset(self):
         return Tool.objects.visible_to(self.context["request"].user)
+
+
+class VisibleMiniaturesField(serializers.PrimaryKeyRelatedField):
+    """ID figurki – z katalogu albo własnej figurki użytkownika."""
+
+    def get_queryset(self):
+        return Miniature.objects.visible_to(self.context["request"].user)
 
 
 # --- Zdjęcia -------------------------------------------------------------------------
@@ -56,6 +63,54 @@ class StepPhotoSerializer(serializers.ModelSerializer):
         return validate_image_size(image)
 
 
+# --- Figurki projektu ----------------------------------------------------------------
+
+
+class ProjectFigureSerializer(serializers.ModelSerializer):
+    """Figurka projektu. `is_painted` = nadpisanie albo wszystkie kroki projektu odhaczone."""
+
+    is_painted = serializers.SerializerMethodField(help_text="Tylko do odczytu.")
+
+    class Meta:
+        model = ProjectFigure
+        fields = ["id", "name", "photo", "order", "is_painted_override", "is_painted"]
+        read_only_fields = ["order"]
+        extra_kwargs = {
+            "photo": {"required": False},
+            "is_painted_override": {
+                "help_text": "null = automatycznie (wszystkie kroki odhaczone); true/false = ręczne nadpisanie."
+            },
+        }
+
+    def validate_photo(self, photo):
+        return validate_image_size(photo) if photo else photo
+
+    def get_is_painted(self, obj) -> bool:
+        painted = self.context.get("painted_map")
+        if painted is None:
+            painted = services.painted_map(obj.project)
+        return painted.get(obj.pk, False)
+
+
+class ProjectFigureCreateSerializer(ProjectFigureSerializer):
+    name = serializers.CharField(max_length=100, required=False, help_text="Domyślnie „Figurka N”.")
+
+
+class FigureNameSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=100)
+
+
+class FiguresDoneSerializer(serializers.Serializer):
+    figure_ids = serializers.ListField(
+        child=serializers.IntegerField(), help_text="ID figurek projektu, na których krok jest zrobiony (pełna lista)."
+    )
+
+
+class FiguresProgressSerializer(serializers.Serializer):
+    painted = serializers.IntegerField(help_text="Liczba pomalowanych figurek")
+    total = serializers.IntegerField(help_text="Liczba figurek w projekcie")
+
+
 # --- Kroki ---------------------------------------------------------------------------
 
 
@@ -81,11 +136,33 @@ class StepSerializer(serializers.ModelSerializer):
     paints = StepPaintWriteSerializer(many=True, required=False, write_only=True)
     tools = VisibleToolsField(many=True, required=False, write_only=True)
     photos = StepPhotoSerializer(many=True, read_only=True)
+    done_figures = serializers.PrimaryKeyRelatedField(
+        many=True,
+        read_only=True,
+        help_text="ID figurek, na których krok jest zrobiony (zmiana: PUT steps/{id}/figures-done/).",
+    )
 
     class Meta:
         model = Step
-        fields = ["id", "order", "technique", "note", "paints", "tools", "is_done", "done_at", "photos"]
+        fields = [
+            "id",
+            "order",
+            "title",
+            "technique",
+            "note",
+            "paints",
+            "tools",
+            "is_done",
+            "done_figures",
+            "done_at",
+            "photos",
+        ]
         read_only_fields = ["order", "done_at"]
+        extra_kwargs = {
+            "is_done": {
+                "help_text": "Wyliczane z `done_figures`. Zapis (zgodność): true odhacza wszystkie, false czyści."
+            }
+        }
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -100,20 +177,22 @@ class StepSerializer(serializers.ModelSerializer):
         tools = validated_data.pop("tools", [])
         stage = validated_data["stage"]
         validated_data["order"] = (stage.steps.aggregate(m=Max("order"))["m"] or 0) + 1
-        if validated_data.get("is_done"):
-            validated_data["done_at"] = timezone.now()
+        is_done = validated_data.pop("is_done", False)
         step = Step.objects.create(**validated_data)
         self._set_paints(step, paints)
         step.tools.set(tools)
+        if is_done:
+            services.set_step_done_all(step, True)
         return step
 
     @transaction.atomic
     def update(self, instance, validated_data):
         paints = validated_data.pop("paints", None)
         tools = validated_data.pop("tools", None)
-        if "is_done" in validated_data and validated_data["is_done"] != instance.is_done:
-            instance.done_at = timezone.now() if validated_data["is_done"] else None
+        is_done = validated_data.pop("is_done", None)
         instance = super().update(instance, validated_data)
+        if is_done is not None and is_done != instance.is_done:
+            services.set_step_done_all(instance, is_done)
         if paints is not None:
             instance.step_paints.all().delete()
             self._set_paints(instance, paints)
@@ -172,6 +251,7 @@ class ProjectListSerializer(serializers.ModelSerializer):
     miniature_name = serializers.CharField(read_only=True)
     cover = serializers.SerializerMethodField()
     progress = serializers.SerializerMethodField()
+    figures_progress = serializers.SerializerMethodField()
     owner = OwnerSerializer(read_only=True)
 
     class Meta:
@@ -186,6 +266,7 @@ class ProjectListSerializer(serializers.ModelSerializer):
             "visibility",
             "cover",
             "progress",
+            "figures_progress",
             "owner",
             "updated_at",
         ]
@@ -203,11 +284,16 @@ class ProjectListSerializer(serializers.ModelSerializer):
         steps = [step for stage in obj.stages.all() for step in stage.steps.all()]
         return {"done": sum(s.is_done for s in steps), "total": len(steps)}
 
+    @extend_schema_field(FiguresProgressSerializer)
+    def get_figures_progress(self, obj):
+        return services.figures_progress(obj)
+
 
 class ProjectDetailSerializer(ProjectListSerializer):
     tools = ToolSerializer(many=True, read_only=True)
     photos = ProjectPhotoSerializer(many=True, read_only=True)
     stages = StageSerializer(many=True, read_only=True)
+    figures = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
     miniature_request = serializers.PrimaryKeyRelatedField(read_only=True)
 
@@ -221,10 +307,16 @@ class ProjectDetailSerializer(ProjectListSerializer):
             "tools",
             "photos",
             "stages",
+            "figures",
             "is_owner",
             "copied_from",
             "created_at",
         ]
+
+    @extend_schema_field(ProjectFigureSerializer(many=True))
+    def get_figures(self, obj):
+        context = {**self.context, "painted_map": services.painted_map(obj)}
+        return ProjectFigureSerializer(obj.figures.all(), many=True, context=context).data
 
     def get_is_owner(self, obj) -> bool:
         request = self.context.get("request")
@@ -234,9 +326,7 @@ class ProjectDetailSerializer(ProjectListSerializer):
 class ProjectWriteSerializer(serializers.ModelSerializer):
     """Tworzenie / edycja projektu. Podaj `miniature` (id z katalogu) ALBO `custom_miniature_name`."""
 
-    miniature = serializers.PrimaryKeyRelatedField(
-        queryset=Miniature.objects.filter(is_active=True), allow_null=True, required=False
-    )
+    miniature = VisibleMiniaturesField(allow_null=True, required=False)
     tools = VisibleToolsField(many=True, required=False)
     request_catalog_addition = serializers.BooleanField(
         write_only=True,
@@ -244,7 +334,20 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
         default=False,
         help_text="Przy własnej nazwie figurki: wyślij adminowi prośbę o dodanie jej do katalogu.",
     )
-    quantity = serializers.IntegerField(min_value=1, max_value=999, required=False)
+    quantity = serializers.IntegerField(
+        min_value=1,
+        max_value=999,
+        required=False,
+        help_text="Liczba figurek. Zmiana dokłada figurki „Figurka N” albo usuwa ostatnie.",
+    )
+    figures = FigureNameSerializer(
+        many=True,
+        required=False,
+        write_only=True,
+        allow_empty=False,
+        max_length=999,
+        help_text="Tylko przy tworzeniu: nazwy figurek (wtedy `quantity` = ich liczba).",
+    )
 
     class Meta:
         model = Project
@@ -255,6 +358,7 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
             "custom_miniature_name",
             "request_catalog_addition",
             "quantity",
+            "figures",
             "status",
             "visibility",
             "description",
@@ -264,6 +368,10 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
+        if self.instance and "figures" in attrs:
+            raise serializers.ValidationError(
+                {"figures": "Figurki istniejącego projektu edytuje się przez /api/projects/{id}/figures/."}
+            )
         instance = self.instance
         miniature = attrs.get("miniature", instance.miniature if instance else None)
         custom = attrs.get("custom_miniature_name", instance.custom_miniature_name if instance else "")
@@ -301,9 +409,14 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         request_flag = validated_data.pop("request_catalog_addition", False)
         tools = validated_data.pop("tools", [])
+        figures = validated_data.pop("figures", None)
+        quantity = len(figures) if figures else validated_data.get("quantity", 1)
+        names = [f["name"] for f in figures] if figures else None
         project = Project(**validated_data)
+        project.quantity = quantity
         project.apply_status_dates()
         project.save()
+        services.add_figures(project, names or [services.default_figure_name(n) for n in range(1, quantity + 1)])
         project.tools.set(tools)
         self._request_catalog(project, request_flag)
         return project
@@ -312,12 +425,15 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         request_flag = validated_data.pop("request_catalog_addition", False)
         tools = validated_data.pop("tools", None)
+        quantity = validated_data.pop("quantity", None)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         if not instance.custom_miniature_name:
             instance.miniature_request = None if instance.miniature_id else instance.miniature_request
         instance.apply_status_dates()
         instance.save()
+        if quantity is not None:
+            services.set_figure_count(instance, quantity)
         if tools is not None:
             instance.tools.set(tools)
         self._request_catalog(instance, request_flag)

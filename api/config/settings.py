@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.catalog",
     "apps.projects",
+    "apps.shelf",
 ]
 
 if DEBUG:
@@ -198,6 +199,8 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "ProjectStatusEnum": "apps.projects.models.Project.Status",
         "MiniatureRequestStatusEnum": "apps.catalog.models.MiniatureRequest.Status",
+        "ShelfPaintStatusEnum": "apps.shelf.models.ShelfPaint.Status",
+        "ShelfMiniatureStatusEnum": "apps.shelf.models.ShelfMiniature.Status",
     },
 }
 

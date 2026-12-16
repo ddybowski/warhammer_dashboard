@@ -6,6 +6,7 @@ from .models import (
     GameSystem,
     Manufacturer,
     Miniature,
+    MiniatureKind,
     MiniatureRequest,
     Paint,
     PaintBrand,
@@ -34,10 +35,17 @@ class ManufacturerAdmin(admin.ModelAdmin):
 
 @admin.register(Miniature)
 class MiniatureAdmin(admin.ModelAdmin):
-    list_display = ["name", "game_system", "faction", "manufacturer", "is_active"]
-    list_filter = ["game_system", "manufacturer", "is_active"]
+    list_display = ["name", "kind", "game_system", "faction", "manufacturer", "owner", "is_active"]
+    list_filter = ["kind", "game_system", "manufacturer", "is_active", ("owner", admin.EmptyFieldListFilter)]
     search_fields = ["name"]
-    autocomplete_fields = ["game_system", "faction", "manufacturer"]
+    autocomplete_fields = ["game_system", "faction", "manufacturer", "owner"]
+
+
+@admin.register(MiniatureKind)
+class MiniatureKindAdmin(admin.ModelAdmin):
+    list_display = ["name", "order", "is_active"]
+    list_editable = ["order", "is_active"]
+    search_fields = ["name"]
 
 
 def link_projects_to_miniature(request_obj: MiniatureRequest) -> int:

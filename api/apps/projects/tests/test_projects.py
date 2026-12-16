@@ -5,6 +5,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.catalog.admin import link_projects_to_miniature
 from apps.catalog.models import MiniatureRequest, Tool
+from apps.projects import services
 from apps.projects.models import Project, ProjectPhoto, Stage, Step
 
 pytestmark = pytest.mark.django_db
@@ -16,14 +17,18 @@ def results(response):
 
 @pytest.fixture
 def project(user, miniature):
-    return Project.objects.create(owner=user, name="Moi Marines", miniature=miniature)
+    project = Project.objects.create(owner=user, name="Moi Marines", miniature=miniature)
+    services.add_figures(project, ["Figurka 1"])
+    return project
 
 
 @pytest.fixture
 def public_project(other_user, miniature):
-    return Project.objects.create(
+    project = Project.objects.create(
         owner=other_user, name="Publiczny Ork", miniature=miniature, visibility=Project.Visibility.PUBLIC
     )
+    services.add_figures(project, ["Figurka 1"])
+    return project
 
 
 def make_step(client, stage_id, **payload):

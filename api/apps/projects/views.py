@@ -12,11 +12,12 @@ from rest_framework.response import Response
 from apps.catalog.models import Tool
 
 from . import serializers as s
-from .models import Project, ProjectPhoto, Stage, Step, StepPaint, StepPhoto
+from . import services
+from .models import Project, ProjectFigure, ProjectPhoto, Stage, Step, StepPaint, StepPhoto
 
 TAG = ["projects"]
 
-STEP_PREFETCH = ["step_paints__paint__range__brand", "tools", "photos", "technique"]
+STEP_PREFETCH = ["step_paints__paint__range__brand", "tools", "photos", "technique", "done_figures"]
 
 
 class IsOwnerOrPublicRead(permissions.BasePermission):
@@ -89,6 +90,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return s.ReorderSerializer
         if self.action == "photos":
             return s.ProjectPhotoSerializer
+        if self.action == "figures":
+            return s.ProjectFigureCreateSerializer
+        if self.action == "figures_reorder":
+            return s.ReorderSerializer
         return s.ProjectDetailSerializer
 
     def get_queryset(self):
@@ -101,11 +106,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(visibility=Project.Visibility.PUBLIC)
             else:
                 qs = qs.filter(owner=user)
-            return qs.prefetch_related("photos", "stages__steps")
+            return qs.prefetch_related("photos", "figures", "stages__steps__done_figures")
         qs = qs.filter(Q(owner=self.request.user) | Q(visibility=Project.Visibility.PUBLIC))
         return qs.prefetch_related(
             "photos",
             "tools",
+            "figures",
             *(f"stages__steps__{p}" for p in STEP_PREFETCH),
         )
 
@@ -151,13 +157,14 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 copied_from=original,
             )
             project.tools.set(original.tools.filter(pk__in=visible_tools.values("pk")))
+            services.add_figures(project, [f.name for f in original.figures.all()] or [services.default_figure_name(1)])
             for stage in original.stages.all():
                 new_stage = Stage.objects.create(
                     project=project, name=stage.name, description=stage.description, order=stage.order
                 )
                 for step in stage.steps.all():
                     new_step = Step.objects.create(
-                        stage=new_stage, order=step.order, technique=step.technique, note=step.note
+                        stage=new_stage, order=step.order, title=step.title, technique=step.technique, note=step.note
                     )
                     StepPaint.objects.bulk_create(
                         StepPaint(step=new_step, paint=sp.paint, note=sp.note, order=sp.order)
@@ -189,6 +196,73 @@ class ProjectViewSet(viewsets.ModelViewSet):
         _reorder(project.stages.all(), serializer.validated_data["ids"])
         stages = Stage.objects.filter(project=project).prefetch_related(*(f"steps__{p}" for p in STEP_PREFETCH))
         return Response(s.StageSerializer(stages, many=True, context=self.get_serializer_context()).data)
+
+    @extend_schema(
+        methods=["GET"],
+        tags=TAG,
+        summary="Figurki projektu",
+        responses={200: s.ProjectFigureSerializer(many=True)},
+    )
+    @extend_schema(
+        methods=["POST"],
+        tags=TAG,
+        summary="Dodaj figurkę do projektu",
+        description="Tylko właściciel. Liczba sztuk projektu rośnie, a kroki projektu przestają być „zrobione”.",
+        request={
+            "multipart/form-data": s.ProjectFigureCreateSerializer,
+            "application/json": s.ProjectFigureCreateSerializer,
+        },
+        responses={201: s.ProjectFigureSerializer},
+    )
+    @action(
+        detail=True,
+        methods=["get", "post"],
+        url_path="figures",
+        parser_classes=[JSONParser, MultiPartParser, FormParser],
+        pagination_class=None,
+    )
+    def figures(self, request, pk=None):
+        project = self.get_object()
+        if request.method == "GET":
+            painted = services.painted_map(project)
+            serializer = s.ProjectFigureSerializer(
+                project.figures.all(), many=True, context={**self.get_serializer_context(), "painted_map": painted}
+            )
+            return Response(serializer.data)
+        serializer = s.ProjectFigureCreateSerializer(data=request.data, context=self.get_serializer_context())
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            number = ProjectFigure.objects.filter(project=project).count() + 1
+            name = serializer.validated_data.get("name") or services.default_figure_name(number)
+            (figure,) = services.add_figures(project, [name])
+            figure.photo = serializer.validated_data.get("photo") or figure.photo
+            figure.is_painted_override = serializer.validated_data.get("is_painted_override")
+            figure.save(update_fields=["photo", "is_painted_override", "updated_at"])
+        project = Project.objects.prefetch_related("figures", "stages__steps__done_figures").get(pk=project.pk)
+        data = s.ProjectFigureSerializer(
+            figure, context={**self.get_serializer_context(), "painted_map": services.painted_map(project)}
+        ).data
+        return Response(data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        tags=TAG,
+        summary="Zmień kolejność figurek",
+        request=s.ReorderSerializer,
+        responses={200: s.ProjectFigureSerializer(many=True)},
+    )
+    @action(detail=True, methods=["post"], url_path="figures/reorder", pagination_class=None)
+    def figures_reorder(self, request, pk=None):
+        project = self.get_object()
+        serializer = s.ReorderSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        _reorder(ProjectFigure.objects.filter(project=project), serializer.validated_data["ids"])
+        project = self.get_queryset().get(pk=project.pk)
+        data = s.ProjectFigureSerializer(
+            project.figures.all(),
+            many=True,
+            context={**self.get_serializer_context(), "painted_map": services.painted_map(project)},
+        ).data
+        return Response(data)
 
     @extend_schema(
         tags=TAG,
@@ -286,6 +360,26 @@ class StepViewSet(
 
     @extend_schema(
         tags=TAG,
+        summary="Ustaw figurki z odhaczonym krokiem",
+        description="Ustawia dokładnie listę figurek, na których krok jest zrobiony. ID muszą należeć do projektu.",
+        request=s.FiguresDoneSerializer,
+        responses=s.StepSerializer,
+    )
+    @action(detail=True, methods=["put"], url_path="figures-done")
+    def figures_done(self, request, pk=None):
+        step = self.get_object()
+        serializer = s.FiguresDoneSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ids = set(serializer.validated_data["figure_ids"])
+        figures = list(ProjectFigure.objects.filter(project_id=step.stage.project_id, pk__in=ids))
+        if len(figures) != len(ids):
+            raise ValidationError({"figure_ids": "Wszystkie figurki muszą należeć do projektu tego kroku."})
+        services.set_step_done_figures(step, figures)
+        step = self.get_queryset().get(pk=step.pk)
+        return Response(s.StepSerializer(step, context=self.get_serializer_context()).data)
+
+    @extend_schema(
+        tags=TAG,
         summary="Dodaj zdjęcie kroku",
         request={"multipart/form-data": s.StepPhotoSerializer},
         responses={201: s.StepPhotoSerializer},
@@ -342,3 +436,45 @@ class StepPhotoViewSet(_OwnedMixin, mixins.DestroyModelMixin, viewsets.GenericVi
         if getattr(self, "swagger_fake_view", False):
             return StepPhoto.objects.none()
         return StepPhoto.objects.filter(step__stage__project__owner=self.request.user)
+
+
+@extend_schema_view(
+    partial_update=extend_schema(
+        tags=TAG,
+        summary="Zmień figurkę projektu",
+        description="Nazwa, zdjęcie (multipart) albo ręczne nadpisanie `is_painted_override` (null = automatycznie).",
+        request=s.ProjectFigureSerializer,
+        responses=s.ProjectFigureSerializer,
+    ),
+    destroy=extend_schema(
+        tags=TAG,
+        summary="Usuń figurkę projektu",
+        description="Ostatniej figurki projektu nie da się usunąć (400). Liczba sztuk i stan kroków są przeliczane.",
+    ),
+)
+class ProjectFigureViewSet(_OwnedMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    """Figurki moich projektów."""
+
+    serializer_class = s.ProjectFigureSerializer
+    http_method_names = ["patch", "delete", "options"]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return ProjectFigure.objects.none()
+        return ProjectFigure.objects.filter(project__owner=self.request.user).select_related("project")
+
+    def update(self, request, *args, **kwargs):
+        figure = self.get_object()
+        serializer = self.get_serializer(figure, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        context = {**self.get_serializer_context(), "painted_map": services.painted_map(figure.project)}
+        return Response(s.ProjectFigureSerializer(figure, context=context).data)
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        project = instance.project
+        if ProjectFigure.objects.filter(project=project).count() <= 1:
+            raise ValidationError("Projekt musi mieć co najmniej jedną figurkę.")
+        services.remove_figures(project, [instance])
